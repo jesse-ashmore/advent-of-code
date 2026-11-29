@@ -1,9 +1,12 @@
-use std::collections::BinaryHeap;
+use std::{collections::BinaryHeap, fs};
+
+const EXAMPLE_INPUT: &str = "./src/input/examle";
+const REAL_INPUT: &str = "./src/input/real";
 
 fn main() {
-    let input = include_str!("input/example");
+    let input = fs::read_to_string("input/example").unwrap();
 
-    let connectors = parse_input(input);
+    let connectors = parse_input(&input);
     println!("{:?}", connectors);
 
     let max_strength = find_max_strength(&connectors);
@@ -11,53 +14,124 @@ fn main() {
 }
 
 fn find_max_strength(connectors: &[Connector]) -> u32 {
+    let mut best = 0;
     let mut heap: BinaryHeap<State> = BinaryHeap::new();
-    let initial = connectors.iter().find(|c| c.is_initial()).unwrap();
+    for initial_connector in connectors.iter().filter(|c| c.is_initial()) {
+        let as_connected = Connector {
+            pins: initial_connector.pins,
+            free: Some(if initial_connector.pins.0 != 0 {
+                initial_connector.pins.0
+            } else {
+                initial_connector.pins.1
+            }),
+        };
+        heap.push(State {
+            bridge: vec![as_connected],
+            strength: initial_connector.connector_strength(),
+        });
+    }
 
-    heap.push(State {
-        bridge: vec![initial],
-        strength: todo!(),
-        connectors: todo!(),
-    });
-    0
+    // TODO(Optimization): bail if possible strength from remaining connectors and< current best
+    while let Some(state) = heap.pop() {
+        if state.strength > best {
+            best = state.strength
+        }
+
+        let options = connectors
+            .iter()
+            .filter_map(|c| state.bridge.last().unwrap().try_connect(c));
+
+        for next_connector in options {
+            // Don't try to re-use a connector.
+            if state
+                .bridge
+                .iter()
+                .map(|b| b.pins)
+                .any(|p| p == next_connector.pins)
+            {
+                continue;
+            }
+            let mut new_bridge = state.bridge.clone();
+            new_bridge.push(next_connector);
+            heap.push(State {
+                bridge: new_bridge,
+                strength: state.strength + next_connector.connector_strength(),
+            });
+        }
+    }
+
+    best
 }
 
-struct State<'a> {
-    bridge: Vec<&'a Connector>,
+#[derive(Eq, PartialEq)]
+struct State {
+    // TODO(Optimization): u64 bitmask to represent chosen + available connectors
+    bridge: Vec<Connector>,
     strength: u32,
-    connectors: Vec<&'a Connector>,
 }
 
-impl PartialOrd for State {
+impl<'a> PartialOrd for State {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         self.strength.partial_cmp(&other.strength)
     }
+}
+impl<'a> Ord for State {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.strength.cmp(&other.strength)
+    }
+}
+
+fn bridge_strength(connectors: &[Connector]) -> u32 {
+    connectors.iter().map(|c| c.connector_strength()).sum()
 }
 
 fn parse_input(input: &str) -> Vec<Connector> {
     input.lines().map(Connector::from_line).collect()
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Connector(u8, u8);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Connector {
+    pins: (u8, u8),
+    // The remaining free pin on an already connected pin.
+    free: Option<u8>,
+}
 
 impl Connector {
     fn is_initial(self) -> bool {
-        self.0 == 0 || self.1 == 0
+        self.pins.0 == 0 || self.pins.1 == 0
     }
 
-    fn can_connect(&self, other: &Self) -> bool {
-        self.1 == other.0
+    fn try_connect(&self, other: &Self) -> Option<Connector> {
+        if self.free.is_none() {
+            unreachable!("Tried to join a disconnected connector")
+        }
+        if let Some(free) = self.free {
+            if other.pins.0 == free {
+                return Some(Connector {
+                    pins: other.pins,
+                    free: Some(other.pins.1),
+                });
+            } else if other.pins.1 == free {
+                return Some(Connector {
+                    pins: other.pins,
+                    free: Some(other.pins.0),
+                });
+            }
+        }
+        None
     }
 
-    fn flip(&self) -> Connector {
-        Connector(self.1, self.0)
+    fn connector_strength(&self) -> u32 {
+        self.pins.0 as u32 + self.pins.1 as u32
     }
 
     fn from_line(line: &str) -> Connector {
         let (a, b) = line.split_once('/').unwrap();
         return match (a.parse(), b.parse()) {
-            (Ok(a), Ok(b)) => Connector(a, b),
+            (Ok(a), Ok(b)) => Connector {
+                pins: (a, b),
+                free: None,
+            },
             _ => panic!("Invalid connector format"),
         };
     }
