@@ -1,10 +1,10 @@
 use std::{collections::BinaryHeap, fs};
 
-const EXAMPLE_INPUT: &str = "./src/input/examle";
-const REAL_INPUT: &str = "./src/input/real";
+const EXAMPLE_INPUT: &str = "input/example";
+const REAL_INPUT: &str = "input/real";
 
 fn main() {
-    let input = fs::read_to_string("input/example").unwrap();
+    let input = fs::read_to_string(REAL_INPUT).unwrap();
 
     let connectors = parse_input(&input);
     println!("{:?}", connectors);
