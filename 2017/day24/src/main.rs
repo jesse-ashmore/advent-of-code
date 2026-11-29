@@ -1,4 +1,7 @@
-use std::{collections::BinaryHeap, fs};
+use std::{
+    collections::{BinaryHeap, HashMap},
+    fs,
+};
 
 const EXAMPLE_INPUT: &str = "input/example";
 const REAL_INPUT: &str = "input/real";
@@ -7,14 +10,22 @@ fn main() {
     let input = fs::read_to_string(REAL_INPUT).unwrap();
 
     let connectors = parse_input(&input);
-    println!("{:?}", connectors);
 
-    let max_strength = find_max_strength(&connectors);
-    println!("The maximum strength of the bridge is: {}", max_strength);
+    let max_strength_by_length = find_max_strength(&connectors);
+    println!(
+        "The strength of the strongest bridge is: {}",
+        max_strength_by_length.values().max().unwrap()
+    );
+
+    let longest = max_strength_by_length.keys().max().unwrap();
+    println!(
+        "The strongest, longest bridge is: {}",
+        max_strength_by_length.get(longest).unwrap()
+    );
 }
 
-fn find_max_strength(connectors: &[Connector]) -> u32 {
-    let mut best = 0;
+fn find_max_strength(connectors: &[Connector]) -> HashMap<usize, u32> {
+    let mut strength_by_length: HashMap<usize, u32> = HashMap::new();
     let mut heap: BinaryHeap<State> = BinaryHeap::new();
     for initial_connector in connectors.iter().filter(|c| c.is_initial()) {
         let as_connected = Connector {
@@ -33,8 +44,12 @@ fn find_max_strength(connectors: &[Connector]) -> u32 {
 
     // TODO(Optimization): bail if possible strength from remaining connectors and< current best
     while let Some(state) = heap.pop() {
-        if state.strength > best {
-            best = state.strength
+        if let Some(best) = strength_by_length.get_mut(&state.bridge.len()) {
+            if state.strength > *best {
+                *best = state.strength
+            }
+        } else {
+            strength_by_length.insert(state.bridge.len(), state.strength);
         }
 
         let options = connectors
@@ -60,7 +75,7 @@ fn find_max_strength(connectors: &[Connector]) -> u32 {
         }
     }
 
-    best
+    strength_by_length
 }
 
 #[derive(Eq, PartialEq)]
@@ -79,10 +94,6 @@ impl<'a> Ord for State {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.strength.cmp(&other.strength)
     }
-}
-
-fn bridge_strength(connectors: &[Connector]) -> u32 {
-    connectors.iter().map(|c| c.connector_strength()).sum()
 }
 
 fn parse_input(input: &str) -> Vec<Connector> {
