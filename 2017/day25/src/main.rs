@@ -66,11 +66,23 @@ fn main() {
         .unwrap();
 
     let mut tape: HashSet<i32> = HashSet::new();
+    let mut seen = HashMap::new();
 
     let mut turn = 0;
     let mut cursor: i32 = 0;
-    let mut state = &states[0];
+    let mut state_idx = 0;
     while turn < checksum_steps {
+        let snapshot = (
+            state_idx,
+            cursor,
+            tape.iter().map(|v| v.to_string()).collect::<String>(),
+        );
+        if !seen.contains_key(&snapshot) {
+            seen.insert(snapshot, turn);
+        } else {
+            println!("Seen!")
+        }
+        let state = &states[state_idx as usize];
         let is_one = tape.contains(&cursor);
         let op = match is_one {
             false => state.get(TapeValue::Zero),
@@ -92,7 +104,7 @@ fn main() {
             Direction::Right => cursor += 1,
         }
 
-        state = &states[op.next_state as usize];
+        state_idx = op.next_state;
         turn += 1;
     }
 
