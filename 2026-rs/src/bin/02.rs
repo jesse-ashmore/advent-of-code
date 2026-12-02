@@ -1,4 +1,4 @@
-use std::{collections::HashMap, thread::current};
+use std::{collections::HashMap};
 
 use itertools::Itertools;
 
@@ -47,7 +47,7 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
     let mut position = 0;
     for waypoint in program.iter() {
         position += waypoint.dist_to_next(position) as u64;
-        *instruction_count.entry(waypoint.1).or_insert(1) += 1;
+        *instruction_count.entry(waypoint.1).or_insert(0) += 1;
     }
 
     let mut farthest_position: u64 = 0;
