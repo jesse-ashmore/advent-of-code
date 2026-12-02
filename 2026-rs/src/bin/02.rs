@@ -1,4 +1,4 @@
-use std::{collections::HashMap};
+use std::collections::HashMap;
 
 use itertools::Itertools;
 
@@ -42,34 +42,30 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .map(Color::from_char)
         .collect_vec();
 
-    let mut instruction_count: HashMap<u8, usize> = HashMap::new();
+    let mut instruction_count = [0u64; 6];
 
     let mut position = 0;
     for waypoint in program.iter() {
         position += waypoint.dist_to_next(position) as u64;
-        *instruction_count.entry(waypoint.1).or_insert(0) += 1;
+        instruction_count[waypoint.1 as usize] += 1;
     }
 
     let mut farthest_position: u64 = 0;
-    'outer: loop {
-        let current_color = farthest_position.rem_euclid(6) as u8;
-        if instruction_count.is_empty() {
-            break;
+    // Starting from r, then v as the furthest, ....
+    for target_color in [
+        Color('r', 0), // Starting from r...
+        Color('v', 5), // ...then v is furthest, and so on.
+        Color('b', 3),
+        Color('g', 4),
+        Color('y', 2),
+        Color('o', 1),
+    ] {
+        let count = instruction_count[target_color.1 as usize];
+        if count == 0 {
+            continue;
         }
-
-        for color_offset in 0..6 {
-            let attempt_color = (current_color as i8 - color_offset).rem_euclid(6) as u8;
-            if let Some(remaining) = instruction_count.get_mut(&attempt_color) {
-                farthest_position += 6 - color_offset as u64;
-                *remaining -= 1;
-
-                if *remaining == 0 {
-                    instruction_count.remove(&attempt_color);
-                }
-                continue 'outer;
-            }
-        }
-        unreachable!("Ran out of attempts while we still had colors remaining");
+        farthest_position += target_color.dist_to_next(farthest_position) as u64;
+        farthest_position += 6 * (count - 1);
     }
 
     (Some(position), Some(farthest_position))
