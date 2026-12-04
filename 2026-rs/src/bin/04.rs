@@ -1,6 +1,4 @@
-use std::{option, str::FromStr};
-
-use itertools::{Itertools, Permutations};
+use itertools::{repeat_n, Itertools, MultiProduct};
 
 advent_of_code::solution!(4);
 
@@ -47,19 +45,24 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         Some(
             barcodes
                 .iter()
-                .map(|b| {
+                .enumerate()
+                .map(|(i, b)| {
                     let shortest = find_shortest_instruction(b);
-                    println!(
-                        "{}: {}",
-                        b.iter().map(Color::to_string).collect::<String>(),
-                        shortest.iter().map(Color::to_string).collect::<String>()
-                    );
+                    // println!(
+                    //     "{}: {}",
+                    //     b.iter().map(Color::to_string).collect::<String>(),
+                    //     shortest.iter().map(Color::to_string).collect::<String>()
+                    // );
                     return shortest.len() as u64;
                 })
                 .sum(),
         ),
         None,
     )
+}
+
+fn to_string(s: &[Color]) -> String {
+    s.iter().map(Color::to_string).collect::<String>()
 }
 
 fn find_shortest_instruction(barcode: &[Color]) -> Vec<Color> {
@@ -73,11 +76,17 @@ fn find_shortest_instruction(barcode: &[Color]) -> Vec<Color> {
         // println!("{:?} {:?} {}", barcode, slice, missing_colors);
 
         if missing_colors > 0 {
-            for mut replacements in get_possible_repairs(missing_colors) {
+            let repairs = get_possible_repairs(missing_colors).collect_vec();
+
+            for mut replacements in repairs {
                 let trial = slice
                     .iter()
                     .map(|c| c.0.unwrap_or_else(|| replacements.pop().unwrap()))
                     .collect_vec();
+
+                if to_string(barcode) == "???gr???" {
+                    println!("Trial: {:?} Replacements: {:?}", trial, replacements);
+                }
 
                 if can_print(barcode, &trial) {
                     return trial.iter().map(|v| Color(Some(*v))).collect_vec();
@@ -105,8 +114,8 @@ fn can_print(barcode: &[Color], trial: &Vec<u8>) -> bool {
     true
 }
 
-fn get_possible_repairs(count: usize) -> Permutations<std::ops::RangeInclusive<u8>> {
-    return (0..=5).permutations(count);
+fn get_possible_repairs(count: usize) -> MultiProduct<std::ops::RangeInclusive<u8>> {
+    return repeat_n(0..=5, count).multi_cartesian_product();
 }
 
 #[cfg(test)]
