@@ -21,6 +21,20 @@ impl From<char> for Color {
         }
     }
 }
+impl ToString for Color {
+    fn to_string(&self) -> String {
+        match self {
+            Color(Some(0)) => String::from("r"),
+            Color(Some(1)) => String::from("o"),
+            Color(Some(2)) => String::from("y"),
+            Color(Some(3)) => String::from("g"),
+            Color(Some(4)) => String::from("b"),
+            Color(Some(5)) => String::from("v"),
+            Color(None) => String::from('?'),
+            _ => panic!("Unexpected char"),
+        }
+    }
+}
 
 pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
     let barcodes = input
@@ -33,7 +47,15 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         Some(
             barcodes
                 .iter()
-                .map(|b| find_shortest_instruction(b).len() as u64)
+                .map(|b| {
+                    let shortest = find_shortest_instruction(b);
+                    println!(
+                        "{}: {}",
+                        b.iter().map(Color::to_string).collect::<String>(),
+                        shortest.iter().map(Color::to_string).collect::<String>()
+                    );
+                    return shortest.len() as u64;
+                })
                 .sum(),
         ),
         None,
@@ -42,41 +64,45 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
 
 fn find_shortest_instruction(barcode: &[Color]) -> Vec<Color> {
     // Start with the smallest possible instruction.
-    for length in 1..barcode.len() {
+    for length in 1..=barcode.len() {
         let slice = &barcode[0..length];
-        let missing_colors = barcode.iter().filter(|c| c.0.is_none()).count();
+        let missing_colors = slice.iter().filter(|c| c.0.is_none()).count();
         // Try every possible combination of colors for the missing ones.
-        'trial: for mut replacements in get_possible_repairs(missing_colors) {
-            // println!(
-            //     "{:?} {:?} {} {:?}",
-            //     barcode, slice, missing_colors, replacements
-            // );
-            let trial = slice
-                .iter()
-                .map(|c| c.0.unwrap_or_else(|| replacements.pop().unwrap()))
-                .collect_vec();
+        // TODO(optimization): Could potentially avoid picking a value for some "?" entirely
+        //  if we know they'll intersect with other "?" later in the slice
+        // println!("{:?} {:?} {}", barcode, slice, missing_colors);
 
-            for check_slice in barcode[length..].chunks(length) {
-                // FIXME: This zip may not be correct
-                // FIXME: ??? is not working
-                for (a, rep) in check_slice.iter().zip(&trial) {
-                    if let Some(v) = a.0 {
-                        if v != *rep {
-                            continue 'trial;
-                        }
-                    } else {
-                        // Doesn't matter what the slice is if we can pick anything here
-                        // TODO(optimization): Could potentially avoid picking a value for some "?" entirely
-                        //  if we know they'll intersect with other "?" later in the slice
-                        continue;
-                    }
+        if missing_colors > 0 {
+            for mut replacements in get_possible_repairs(missing_colors) {
+                let trial = slice
+                    .iter()
+                    .map(|c| c.0.unwrap_or_else(|| replacements.pop().unwrap()))
+                    .collect_vec();
+
+                if can_print(barcode, &trial) {
+                    return trial.iter().map(|v| Color(Some(*v))).collect_vec();
                 }
             }
-            return dbg!(trial.iter().map(|v| Color(Some(*v))).collect_vec());
+        } else {
+            if can_print(barcode, &slice.iter().map(|c| c.0.unwrap()).collect_vec()) {
+                return slice.to_vec();
+            }
         }
     }
 
-    vec![]
+    unreachable!("Found no solution");
+}
+
+fn can_print(barcode: &[Color], trial: &Vec<u8>) -> bool {
+    for (i, check) in barcode.iter().enumerate() {
+        // Only need to check the readable colors.
+        if let Some(v) = check.0 {
+            if v != trial[i % trial.len()] {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn get_possible_repairs(count: usize) -> Permutations<std::ops::RangeInclusive<u8>> {
