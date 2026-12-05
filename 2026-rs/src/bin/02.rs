@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 
 use itertools::Itertools;
 
@@ -17,7 +16,7 @@ impl Color {
             return diff;
         }
 
-        return 6 - diff;
+        6 - diff
     }
 
     fn from_char(c: char) -> Self {

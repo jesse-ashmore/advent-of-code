@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 
 use itertools::Itertools;
 
@@ -17,7 +16,7 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
     let sorted = ids
         .iter()
         .enumerate()
-        .filter(|(k, v)| **v > 0)
+        .filter(|(_k, v)| **v > 0)
         .sorted_by(|a, b| a.1.cmp(b.1))
         .map(|(k, _)| k as u64)
         .collect_vec();

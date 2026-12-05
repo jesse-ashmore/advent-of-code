@@ -54,14 +54,14 @@ fn find_shortest_instruction(barcode: &[Color]) -> usize {
 /// Validates that, at most, a single color is required at every `pos` with step size
 /// `length` throughout the barcode.
 fn has_single_solution(barcode: &[Color], length: usize, pos: usize) -> bool {
-    return (0..barcode.len())
+    (0..barcode.len())
         .skip(pos)
         .step_by(length)
         .filter(|i| *i < barcode.len())
         .filter_map(|i| barcode[i].0)
         .unique()
         .nth(1)
-        .is_none();
+        .is_none()
 }
 
 #[cfg(test)]

@@ -54,8 +54,8 @@ impl ToString for Button {
             Button::Multiply(c) => format!("m{c}"),
             Button::DivideFloor(c) => format!("d{c}"),
             Button::Replace(a, b) => format!("r{a}{b}"),
-            Button::Octal() => format!("o"),
-            Button::Backspace() => format!("b"),
+            Button::Octal() => "o".to_string(),
+            Button::Backspace() => "b".to_string(),
         }
     }
 }
@@ -83,7 +83,7 @@ impl Button {
             Button::Backspace() => {
                 let s = number.to_string();
                 let slice = s.get(..s.len() - 1).unwrap();
-                if slice.is_empty() || slice.chars().next().unwrap() == '0' {
+                if slice.is_empty() || slice.starts_with('0') {
                     0
                 } else {
                     slice.parse().unwrap()

@@ -28,7 +28,7 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
 
                 if any(corners, |corner| {
                     let tree = forest.getxy_pos((corner.0 as usize, corner.1 as usize));
-                    return tree.is_none() || !tree.unwrap();
+                    tree.is_none() || !tree.unwrap()
                 }) {
                     // Missing tree at corner or out of bounds, move on to next rotation.
                     continue;
