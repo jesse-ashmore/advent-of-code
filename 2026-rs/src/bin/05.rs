@@ -9,10 +9,10 @@ advent_of_code::solution!(5);
 
 #[derive(Debug, PartialEq, Eq, Hash)]
 enum Button {
-    Append(char),
-    Multiply(char),
-    DivideFloor(char),
-    Replace(char, char),
+    Append(u32),
+    Multiply(u32),
+    DivideFloor(u32),
+    Replace(char, String),
     Octal(),
     Backspace(),
 }
@@ -38,49 +38,31 @@ impl FromStr for Button {
 
         // Slice patterns give you the length checks for free — no panics.
         match chars.as_slice() {
-            [c] => Ok(Self::Append(*c)),
-            ['*', c] => Ok(Self::Multiply(*c)),
-            ['/', c] => Ok(Self::DivideFloor(*c)),
-            [a, '-', '>', b] => Ok(Self::Replace(*a, *b)),
+            [c] => Ok(Self::Append(c.to_digit(10).unwrap())),
+            ['*', c] => Ok(Self::Multiply(c.to_digit(10).unwrap())),
+            ['/', c] => Ok(Self::DivideFloor(c.to_digit(10).unwrap())),
+            [a, '-', '>', b] => Ok(Self::Replace(*a, b.to_string())),
             _ => Err(ParseButtonErr),
         }
     }
 }
 
 impl Button {
-    fn apply(&self, number: u64) -> u64 {
+    fn apply(&self, number: u32) -> u32 {
         match self {
-            Button::Append(c) => {
-                if number == 0 {
-                    c.to_digit(10).unwrap() as u64
-                } else {
-                    (number.to_string() + &c.to_string()).parse().unwrap()
-                }
-            }
-            Button::Multiply(c) => number * c.to_digit(10).unwrap() as u64,
-            Button::DivideFloor(c) => number / c.to_digit(10).unwrap() as u64,
-            Button::Replace(a, b) => number
-                .to_string()
-                .replace(*a, &b.to_string())
-                .parse()
-                .unwrap(),
+            Button::Append(c) => (number * 10) + c,
+            Button::Multiply(c) => number * c,
+            Button::DivideFloor(c) => number / c,
+            Button::Replace(a, b) => number.to_string().replace(*a, b).parse().unwrap(),
             Button::Octal() => format!("{:o}", number)
                 .parse()
                 .expect("Failed to convert to octal"),
-            Button::Backspace() => {
-                let s = number.to_string();
-                let slice = s.get(..s.len() - 1).unwrap();
-                if slice.is_empty() || slice.starts_with('0') {
-                    0
-                } else {
-                    slice.parse().unwrap()
-                }
-            }
+            Button::Backspace() => number / 10,
         }
     }
 }
 
-pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
+pub fn solve(input: &str) -> (Option<u32>, Option<u32>) {
     let buttons = input
         .lines()
         .next()
@@ -93,10 +75,13 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
     let three_presses = explore(&buttons, Some(3));
     let all_possible = explore(&buttons, None);
 
-    (Some(three_presses.iter().sum()), Some(all_possible.iter().sum()))
+    (
+        Some(three_presses.iter().sum()),
+        Some(all_possible.iter().sum()),
+    )
 }
 
-fn explore(buttons: &[Button], max_presses: Option<usize>) -> HashSet<u64> {
+fn explore(buttons: &[Button], max_presses: Option<usize>) -> HashSet<u32> {
     let mut queue = VecDeque::new();
     let mut seen = HashSet::new();
     for button in buttons {
