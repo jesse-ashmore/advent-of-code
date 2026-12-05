@@ -1,12 +1,13 @@
-use std::{io::Error, str::FromStr};
+use std::{
+    collections::{HashSet, VecDeque},
+    str::FromStr,
+};
 
 use itertools::Itertools;
 
-use crate::Button::{Append, Backspace, DivideFloor, Multiply, Octal, Replace};
-
 advent_of_code::solution!(5);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 enum Button {
     Append(char),
     Multiply(char),
@@ -46,6 +47,19 @@ impl FromStr for Button {
     }
 }
 
+impl ToString for Button {
+    fn to_string(&self) -> String {
+        match &self {
+            Button::Append(c) => format!("a{c}"),
+            Button::Multiply(c) => format!("m{c}"),
+            Button::DivideFloor(c) => format!("d{c}"),
+            Button::Replace(a, b) => format!("r{a}{b}"),
+            Button::Octal() => format!("o"),
+            Button::Backspace() => format!("b"),
+        }
+    }
+}
+
 impl Button {
     fn apply(&self, number: u64) -> u64 {
         match self {
@@ -63,13 +77,17 @@ impl Button {
                 .replace(*a, &b.to_string())
                 .parse()
                 .unwrap(),
-            Button::Octal() => {
-                u64::from_str_radix(&number.to_string(), 8).expect("Failed to convert to octal")
-            }
+            Button::Octal() => format!("{:o}", number)
+                .parse()
+                .expect("Failed to convert to octal"),
             Button::Backspace() => {
                 let s = number.to_string();
-                s.get(..s.len() - 1)
-                    .map_or(0, |s| s.parse::<u64>().unwrap())
+                let slice = s.get(..s.len() - 1).unwrap();
+                if slice.is_empty() || slice.chars().next().unwrap() == '0' {
+                    0
+                } else {
+                    slice.parse().unwrap()
+                }
             }
         }
     }
@@ -85,11 +103,39 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .map(|b| b.unwrap())
         .collect_vec();
 
-    // BFS exploration with cost (1 per press, max 3)
-    // P2 likely will ask for larger number, or fewest presses to produce some value
-    // So we will probably want to track seen states (display => pressed)
+    let max_3 = explore(&buttons, Some(3));
+    let all_possible = explore(&buttons, None);
 
-    (None, None)
+    (Some(max_3.iter().sum()), Some(all_possible.iter().sum()))
+}
+
+fn explore(buttons: &[Button], max_presses: Option<usize>) -> HashSet<u64> {
+    let mut queue = VecDeque::new();
+    let mut seen = HashSet::new();
+    for button in buttons {
+        queue.push_back((button.apply(0), 1));
+    }
+
+    while let Some((display, presses)) = queue.pop_front() {
+        if seen.contains(&display) {
+            continue;
+        }
+        seen.insert(display);
+
+        if max_presses.is_some_and(|m| presses == m) {
+            continue;
+        }
+
+        for button in buttons {
+            let mut new_display = button.apply(display);
+            if new_display >= 10000 {
+                new_display = display;
+            }
+            queue.push_back((new_display, presses + 1));
+        }
+    }
+
+    seen
 }
 
 #[cfg(test)]
@@ -99,6 +145,12 @@ mod tests {
     #[test]
     fn test_solve() {
         let result = solve(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, (None, None));
+        assert_eq!(result, (Some(4268), Some(35332647)));
+    }
+
+    #[test]
+    fn test_octal() {
+        assert_eq!(Button::Octal().apply(9), 11);
+        assert_eq!(Button::Octal().apply(123), 173);
     }
 }
