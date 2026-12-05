@@ -27,8 +27,6 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .map(|line| line.chars().map(Color::from).collect_vec())
         .collect_vec();
 
-    let super_barcode = barcodes.concat();
-
     (
         Some(
             barcodes
@@ -36,7 +34,7 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
                 .map(|barcode| find_shortest_instruction(barcode) as u64)
                 .sum(),
         ),
-        Some(find_shortest_instruction(&super_barcode) as u64),
+        Some(find_shortest_instruction(&barcodes.concat()) as u64),
     )
 }
 
@@ -53,8 +51,8 @@ fn find_shortest_instruction(barcode: &[Color]) -> usize {
     unreachable!("Found no solution");
 }
 
-/// Validates that, at most, a single color is required at every pos with step size
-/// len throughout the barcode.
+/// Validates that, at most, a single color is required at every `pos` with step size
+/// `length` throughout the barcode.
 fn has_single_solution(barcode: &[Color], length: usize, pos: usize) -> bool {
     return (0..barcode.len())
         .skip(pos)
