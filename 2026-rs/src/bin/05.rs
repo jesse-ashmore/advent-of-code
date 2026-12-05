@@ -47,19 +47,6 @@ impl FromStr for Button {
     }
 }
 
-impl ToString for Button {
-    fn to_string(&self) -> String {
-        match &self {
-            Button::Append(c) => format!("a{c}"),
-            Button::Multiply(c) => format!("m{c}"),
-            Button::DivideFloor(c) => format!("d{c}"),
-            Button::Replace(a, b) => format!("r{a}{b}"),
-            Button::Octal() => "o".to_string(),
-            Button::Backspace() => "b".to_string(),
-        }
-    }
-}
-
 impl Button {
     fn apply(&self, number: u64) -> u64 {
         match self {
@@ -103,10 +90,10 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .map(|b| b.unwrap())
         .collect_vec();
 
-    let max_3 = explore(&buttons, Some(3));
+    let three_presses = explore(&buttons, Some(3));
     let all_possible = explore(&buttons, None);
 
-    (Some(max_3.iter().sum()), Some(all_possible.iter().sum()))
+    (Some(three_presses.iter().sum()), Some(all_possible.iter().sum()))
 }
 
 fn explore(buttons: &[Button], max_presses: Option<usize>) -> HashSet<u64> {
