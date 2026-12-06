@@ -123,7 +123,7 @@ fn valid_orientation(grid: &Vec<Vec<u32>>) -> Option<(i32, i32)> {
         .collect_vec();
 
     // If our orientation is correct, there should only be one unique vector
-    // to all the check lights.
+    // between our light and each of the check lights.
     if difference_vectors.iter().unique().count() == 1 {
         let diff = difference_vectors[0];
         let light = match small {
