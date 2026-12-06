@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
-use advent_of_code::Grid;
+use advent_of_code::{Grid, Pos2D};
 use itertools::Itertools;
 
 advent_of_code::solution!(6);
 
-pub fn solve(input: &str) -> (Option<u32>, Option<u32>) {
+pub fn solve(input: &str) -> (Option<u32>, Option<String>) {
     let mut connections: HashMap<u32, Vec<u32>> = HashMap::new();
     for line in input.lines() {
         if line.is_empty() {
@@ -80,7 +80,58 @@ pub fn solve(input: &str) -> (Option<u32>, Option<u32>) {
 
     grid.show_display();
 
-    (Some(grid[grid.height() / 2][grid.width() / 2]), None)
+    let mut location = None;
+    for i in 0..8 {
+        location = valid_orientation(&grid);
+        if location.is_some() {
+            break;
+        }
+        if i == 3 {
+            // Flip
+            grid = grid
+                .clone()
+                .iter()
+                .map(|row| row.clone().iter().map(|v| *v).rev().collect_vec())
+                .collect_vec();
+        } else {
+            grid = grid.rot90();
+        }
+    }
+
+    (
+        Some(grid[grid.height() / 2][grid.width() / 2]),
+        Some(format!("{},{}", location.unwrap().0, location.unwrap().1)),
+    )
+}
+
+fn valid_orientation(grid: &Vec<Vec<u32>>) -> Option<(i32, i32)> {
+    let small = grid.width() == 3;
+    let checks: [(u32, (usize, usize)); 3] = if small {
+        [(1, (11, 20)), (2, (10, 22)), (3, (12, 20))]
+    } else {
+        [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))]
+    };
+
+    // Find where '1' is in *our* grid
+    let difference_vectors = checks
+        .iter()
+        .map(|(id, target)| {
+            let light = grid.scan().find(|(_, light)| id == *light).unwrap().0;
+            let safe_a = (target.0 as i32, target.1 as i32);
+            let safe_b = (light.0 as i32, light.1 as i32);
+            safe_a.sub(&safe_b)
+        })
+        .collect_vec();
+
+    if difference_vectors.iter().unique().count() == 1 {
+        let diff = difference_vectors[0];
+        let light = match small {
+            true => grid.scan().find(|(_, id)| **id == 7).unwrap().0,
+            false => grid.scan().find(|(_, id)| **id == 2026).unwrap().0,
+        };
+        return Some((light.0 as i32, light.1 as i32).add(&diff));
+    }
+    None
 }
 
 #[cfg(test)]
@@ -90,6 +141,6 @@ mod tests {
     #[test]
     fn test_solve() {
         let result = solve(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, (Some(6), None));
+        assert_eq!(result, (Some(6), Some(String::from("12,22"))));
     }
 }
