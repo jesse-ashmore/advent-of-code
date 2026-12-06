@@ -5,7 +5,7 @@ use itertools::Itertools;
 
 advent_of_code::solution!(6);
 
-pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
+pub fn solve(input: &str) -> (Option<u32>, Option<u32>) {
     let mut connections: HashMap<u32, Vec<u32>> = HashMap::new();
     for line in input.lines() {
         if line.is_empty() {
@@ -23,84 +23,64 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
     }
 
     let mut connected = HashSet::new();
-    let mut grid = vec![vec![0u32; 10]; 10];
 
     let corners = connections.iter().filter(|c| c.1.len() == 2).collect_vec();
-    grid[0][0] = *corners[0].0;
-    connected.insert(grid[0][0]);
-    let mut max_width = None;
+
+    let mut top_row = Vec::new();
+    top_row.push(*corners[0].0);
 
     // Build the top row first
-    for x in 0..grid.width() {
-        if let Some(top_edge) = candidates
-                    .iter()
-                    .filter(|c| {
-                        connections[c]
-                            .iter()
-                            .filter(|n| !connected.contains(n))
-                            .count()
-                            <= 2
-                    })
-                    .next() {
+    for x in 1.. {
+        let last = top_row[x - 1];
+        connected.insert(last);
+        let candidates = &connections[&last]
+            .iter()
+            // Remove those which are already connected
+            .filter(|candidate| !connected.contains(*candidate))
+            // And which can only exist and the border
+            .filter(|possible| connections[*possible].len() < 4)
+            .collect_vec();
 
-                    }
+        // If the candidates includes a corner, treat it as such: set the corner and fix the grid.
+        if let Some(corner) = corners
+            .iter()
+            .find(|(corner, _)| candidates.contains(corner))
+        {
+            top_row.push(*corner.0);
+            break;
+        }
+
+        top_row.push(**candidates.first().unwrap());
     }
 
-    for y in 0..grid.height() {
+    connected.insert(*top_row.last().unwrap());
+
+    let width = top_row.len();
+    let height = connections.len() / width;
+    let mut grid = vec![vec![0; width]; height];
+    top_row
+        .iter()
+        .enumerate()
+        .for_each(|(i, c)| grid[0][i] = *c);
+
+    for y in 1..grid.height() {
         for x in 0..grid.width() {
-            if max_width.is_some_and(|m| x > m) {
-                // exceeded known max width
-                break;
-            }
-            let pos = (x, y);
-            let v = grid[y][x];
-            if v != 0 {
-                continue;
-            }
-            // Get the numbers that are already present nearby
-            let neighbours = grid
-                .neighbours_axis(pos)
-                .filter(|n| *n.1 != 0)
-                .collect_vec();
-            let candidates = neighbours
+            // Look at the connections from the light above
+            let mut candidates = connections[&grid[y - 1][x]]
                 .iter()
-                // Get their possible connections
-                .flat_map(|neighbour| &connections[neighbour.1])
-                // Remove those which are already connected
-                .filter(|candidate| !connected.contains(*candidate))
-                .collect_vec();
+                .filter(|candidate| !connected.contains(*candidate));
+            // There should only be one which is not yet connected (this one)
+            let candidate = candidates.next().unwrap();
+            assert!(candidates.next().is_none());
 
-            // If top row, only consider candidates who themselves have at most 2 unconnected neighbours
-            if y == 0 {
-                if let Some(top_edge) = candidates
-                    .iter()
-                    .filter(|c| {
-                        connections[c]
-                            .iter()
-                            .filter(|n| !connected.contains(n))
-                            .count()
-                            <= 2
-                    })
-                    .next()
-                {
-                    grid[pos.1][pos.0] = **top_edge;
-                    connected.insert(**top_edge);
-                } else {
-                    // We're done with this top row
-                    max_width = Some(x + 1);
-                    continue;
-                }
-            }
-
-            // Those are the candidate for the current position
-            // If there are two candidates for the number, we're on an edge (?)
+            grid[y][x] = *candidate;
+            connected.insert(*candidate);
         }
-        break;
     }
 
     grid.show_display();
 
-    (None, None)
+    (Some(grid[grid.height() / 2][grid.width() / 2]), None)
 }
 
 #[cfg(test)]
@@ -110,6 +90,6 @@ mod tests {
     #[test]
     fn test_solve() {
         let result = solve(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, (None, None));
+        assert_eq!(result, (Some(6), None));
     }
 }
