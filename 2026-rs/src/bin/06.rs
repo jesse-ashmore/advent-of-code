@@ -55,6 +55,7 @@ pub fn solve(input: &str) -> (Option<u32>, Option<String>) {
 
     connected.insert(*top_row.last().unwrap());
 
+    // Fix the grid.
     let width = top_row.len();
     let height = connections.len() / width;
     let mut grid = vec![vec![0; width]; height];
@@ -63,6 +64,7 @@ pub fn solve(input: &str) -> (Option<u32>, Option<String>) {
         .enumerate()
         .for_each(|(i, c)| grid[0][i] = *c);
 
+    // Fill the remaining rows.
     for y in 1..grid.height() {
         for x in 0..grid.width() {
             // Look at the connections from the light above
@@ -78,8 +80,8 @@ pub fn solve(input: &str) -> (Option<u32>, Option<String>) {
         }
     }
 
-    grid.show_display();
-
+    // Attempt to flip and rotate the grid until we have
+    // a matching orientation.
     let mut location = None;
     for i in 0..8 {
         location = valid_orientation(&grid);
@@ -87,13 +89,14 @@ pub fn solve(input: &str) -> (Option<u32>, Option<String>) {
             break;
         }
         if i == 3 {
-            // Flip
+            // Flip after the 3rd rotation
             grid = grid
                 .clone()
                 .iter()
                 .map(|row| row.clone().iter().map(|v| *v).rev().collect_vec())
                 .collect_vec();
         } else {
+            // Otherwise, rotate.
             grid = grid.rot90();
         }
     }
@@ -112,7 +115,7 @@ fn valid_orientation(grid: &Vec<Vec<u32>>) -> Option<(i32, i32)> {
         [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))]
     };
 
-    // Find where '1' is in *our* grid
+    // Find the offsets (difference vectors) from each check light to where it is in our grid
     let difference_vectors = checks
         .iter()
         .map(|(id, target)| {
@@ -123,6 +126,8 @@ fn valid_orientation(grid: &Vec<Vec<u32>>) -> Option<(i32, i32)> {
         })
         .collect_vec();
 
+    // If our orientation is correct, there should only be one unique vector
+    // to all the check lights.
     if difference_vectors.iter().unique().count() == 1 {
         let diff = difference_vectors[0];
         let light = match small {
