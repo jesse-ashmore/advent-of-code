@@ -90,11 +90,7 @@ pub fn solve(input: &str) -> (Option<u32>, Option<String>) {
         }
         if i == 3 {
             // Flip after the 3rd rotation
-            grid = grid
-                .clone()
-                .iter()
-                .map(|row| row.clone().iter().map(|v| *v).rev().collect_vec())
-                .collect_vec();
+            grid = grid.flip_horizontal();
         } else {
             // Otherwise, rotate.
             grid = grid.rot90();

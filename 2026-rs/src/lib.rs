@@ -60,6 +60,9 @@ pub trait Grid<T> {
 
     fn rot90(&self) -> Self;
 
+    /// Mirrors the grid left to right (reverses each row).
+    fn flip_horizontal(&self) -> Self;
+
     /// Prints a grid using the `Debug` trait.
     fn show_debug(&self)
     where
@@ -146,6 +149,12 @@ impl<T: Copy> Grid<T> for Vec<Vec<T>> {
         }
 
         new_vec
+    }
+
+    fn flip_horizontal(&self) -> Vec<Vec<T>> {
+        self.iter()
+            .map(|row| row.iter().rev().copied().collect())
+            .collect()
     }
 
     fn show_debug(&self)
@@ -258,7 +267,15 @@ impl<T: Copy, const W: usize, const H: usize> Grid<T> for [[T; W]; H] {
     }
 
     fn rot90(&self) -> Self {
-        *self
+        unimplemented!("Cannot rotate potentially non-square array");
+    }
+
+    fn flip_horizontal(&self) -> Self {
+        let mut new = *self;
+        for row in new.iter_mut() {
+            row.reverse();
+        }
+        new
     }
 
     fn scan<'a>(&'a self) -> impl Iterator<Item = ((usize, usize), &'a T)>
