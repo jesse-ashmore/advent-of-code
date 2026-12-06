@@ -208,7 +208,7 @@ impl<T: Copy> Grid<T> for Vec<Vec<T>> {
         T: 'a,
     {
         DirectionAxes::iterator()
-            .map(move |d| d.step_usize(from))
+            .filter_map(move |d| d.checked_step_usize(from))
             .filter_map(|pos| self.getxy_pos(pos).map(|v| (pos, v)))
     }
 
@@ -220,7 +220,7 @@ impl<T: Copy> Grid<T> for Vec<Vec<T>> {
         T: 'a,
     {
         DirectionAll::iterator()
-            .map(move |d| d.step_usize(from))
+            .filter_map(move |d| d.checked_step_usize(from))
             .filter_map(|pos| self.getxy_pos(pos).map(|v| (pos, v)))
     }
 
@@ -278,7 +278,7 @@ impl<T: Copy, const W: usize, const H: usize> Grid<T> for [[T; W]; H] {
         T: 'a,
     {
         DirectionAxes::iterator()
-            .map(move |d| d.step_usize(from))
+            .filter_map(move |d| d.checked_step_usize(from))
             .filter_map(|pos| self.getxy_pos(pos).map(|v| (pos, v)))
     }
 
@@ -290,7 +290,7 @@ impl<T: Copy, const W: usize, const H: usize> Grid<T> for [[T; W]; H] {
         T: 'a,
     {
         DirectionAll::iterator()
-            .map(move |d| d.step_usize(from))
+            .filter_map(move |d| d.checked_step_usize(from))
             .filter_map(|pos| self.getxy_pos(pos).map(|v| (pos, v)))
     }
 
@@ -302,9 +302,37 @@ impl<T: Copy, const W: usize, const H: usize> Grid<T> for [[T; W]; H] {
     }
 }
 
+/// Checked arithmetic over the primitive integer types
+pub trait CheckedOps: Sized {
+    fn checked_add(self, rhs: Self) -> Option<Self>;
+    fn checked_sub(self, rhs: Self) -> Option<Self>;
+}
+
+#[doc(hidden)]
+macro_rules! impl_checked_ops {
+    ($($ty:ty),*) => {
+        $(impl CheckedOps for $ty {
+            fn checked_add(self, rhs: Self) -> Option<Self> {
+                <$ty>::checked_add(self, rhs)
+            }
+            fn checked_sub(self, rhs: Self) -> Option<Self> {
+                <$ty>::checked_sub(self, rhs)
+            }
+        })*
+    };
+}
+
+impl_checked_ops!(u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize);
+
 pub trait Pos2D<T: Add + Sub + Mul + Div + Clone + Copy + Debug> {
     fn sub(&self, other: &Self) -> (T, T);
     fn add(&self, other: &Self) -> (T, T);
+    fn checked_add(&self, other: &Self) -> Option<(T, T)>
+    where
+        T: CheckedOps;
+    fn checked_sub(&self, other: &Self) -> Option<(T, T)>
+    where
+        T: CheckedOps;
     fn from(str: &str) -> Option<(T, T)>;
 }
 
@@ -334,6 +362,7 @@ pub trait Direction {
         Self: Sized;
     fn step(&self) -> (i32, i32);
     fn step_usize(&self, pos: (usize, usize)) -> (usize, usize);
+    fn checked_step_usize(&self, pos: (usize, usize)) -> Option<(usize, usize)>;
     fn turn(&self, clockwise: bool) -> Self;
 }
 
@@ -363,6 +392,14 @@ impl Direction for DirectionAxes {
             (pos.0 as i32 + step.0) as usize,
             (pos.1 as i32 + step.1) as usize,
         )
+    }
+
+    fn checked_step_usize(&self, pos: (usize, usize)) -> Option<(usize, usize)> {
+        let (dx, dy) = self.step();
+        Some((
+            pos.0.checked_add_signed(dx as isize)?,
+            pos.1.checked_add_signed(dy as isize)?,
+        ))
     }
 
     fn turn(&self, clockwise: bool) -> Self {
@@ -419,6 +456,14 @@ impl Direction for DirectionAll {
         )
     }
 
+    fn checked_step_usize(&self, pos: (usize, usize)) -> Option<(usize, usize)> {
+        let (dx, dy) = self.step();
+        Some((
+            pos.0.checked_add_signed(dx as isize)?,
+            pos.1.checked_add_signed(dy as isize)?,
+        ))
+    }
+
     fn turn(&self, _clockwise: bool) -> Self {
         unimplemented!()
     }
@@ -438,6 +483,26 @@ where
 
     fn sub(&self, other: &Self) -> (T, T) {
         (self.0 - other.0, self.1 - other.1)
+    }
+
+    fn checked_add(&self, other: &Self) -> Option<(T, T)>
+    where
+        T: CheckedOps,
+    {
+        Some((
+            CheckedOps::checked_add(self.0, other.0)?,
+            CheckedOps::checked_add(self.1, other.1)?,
+        ))
+    }
+
+    fn checked_sub(&self, other: &Self) -> Option<(T, T)>
+    where
+        T: CheckedOps,
+    {
+        Some((
+            CheckedOps::checked_sub(self.0, other.0)?,
+            CheckedOps::checked_sub(self.1, other.1)?,
+        ))
     }
 
     fn from(str: &str) -> Option<(T, T)> {
