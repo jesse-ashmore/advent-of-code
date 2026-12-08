@@ -23,9 +23,18 @@ fn parse_input(mut lines: std::str::Lines<'_>) -> (&str, usize, usize) {
 pub fn solve(input: &str) -> (Option<String>, Option<String>) {
     let (seed, pass_start, pass_length) = parse_input(input.lines());
 
+    // TODO(optimize): We can likely do this without any slices at all.
+    let mut slices = Vec::new();
+    let mut n = 0;
+    while (n * (n + 1) / 2) + seed.len() <= 100000000000000 {
+        let from = ((n * (n + 1)) / 2) + seed.len();
+        slices.push((n + 1, from, from + n + 1));
+        n += 1;
+    }
+
     let mut password = Vec::new();
     for i in 0..pass_length {
-        password.push(get_char_in_password(pass_start - 1 + i, seed));
+        password.push(get_char_in_password(pass_start - 1 + i, seed, &slices));
     }
 
     let mut password_long = Vec::new();
@@ -33,6 +42,7 @@ pub fn solve(input: &str) -> (Option<String>, Option<String>) {
         password_long.push(get_char_in_password(
             pass_start + 100000000000000 - 1 + i,
             seed,
+            &slices,
         ));
     }
 
@@ -42,20 +52,11 @@ pub fn solve(input: &str) -> (Option<String>, Option<String>) {
     )
 }
 
-fn get_char_in_password(at: usize, seed: &str) -> char {
-    // TODO(optimize): Memoize the slices
-    // TODO(optimize): We can actually just predict the next slice once we know the starting one
-    let mut slices = Vec::new();
-    let mut n = 0;
-    while (n * (n + 1) / 2) + seed.len() <= at {
-        let from = ((n * (n + 1)) / 2) + seed.len();
-        slices.push((n + 1, from, from + n + 1));
-        n += 1;
-    }
-
+fn get_char_in_password(at: usize, seed: &str, slices: &[(usize, usize, usize)]) -> char {
     let mut reduce = at;
     while reduce >= seed.len() {
-        let &(size, from, to) = slices
+        // TODO(optimize): We can actually just predict the next slice once we know the starting one
+        let &(size, from, _) = slices
             .iter()
             .find(|(_, from, to)| reduce >= *from && reduce < *to)
             .unwrap();
