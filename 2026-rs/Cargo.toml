@@ -39,3 +39,4 @@ tinyjson = "2.5.1"
 # It also requires LLVM: https://llvm.org/docs/GettingStartedVS.html OR winget install llvm
 good_lp = { version = "1.14.2", features = ["highs"], default-features = false }
 chrono = {version = "0.4.42", optional = true }
+z3 = { version = "0.25.0", features = ["bundled"] }

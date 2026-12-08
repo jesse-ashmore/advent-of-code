@@ -1,7 +1,11 @@
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    ops::{Add, Mul},
+};
 
 use advent_of_code::Pos2D;
 use itertools::Itertools;
+use z3::{ast::Real, SatResult, Solver};
 
 advent_of_code::solution!(7);
 
@@ -41,13 +45,69 @@ pub fn solve(input: &str) -> (Option<String>, Option<String>) {
     let instructions = input.lines().map(Instruction::from).collect_vec();
 
     // Location cache (DP).
-    let mut locations = HashMap::new();
+    // let mut locations = HashMap::new();
 
-    let shovel_pos = get_pos_for("SHOVEL", &instructions, &mut locations);
+    // let shovel_pos = get_pos_for("SHOVEL", &instructions, &mut locations);
 
-    (Some(format!("{},{}", shovel_pos.0, shovel_pos.1)), None)
+    let (shovel_x, shovel_y, x_x, x_y) = solve_for_answers(instructions);
+
+    (
+        Some(format!("{},{}", shovel_x.to_string(), shovel_y.to_string())),
+        Some(format!("{},{}", x_x.to_string(), x_y.to_string())),
+    )
 }
 
+/// Once again, pulling z3 snippets from reddit and struggling.
+fn solve_for_answers(instructions: Vec<Instruction>) -> (z3::ast::Int, z3::ast::Int, z3::ast::Int, z3::ast::Int) {
+    let solver = Solver::new();
+    for inst in instructions {
+        match inst.location {
+            Location::Abs((x, y)) => {
+                let x_c = Real::new_const(format!("{}_X", inst.name));
+                let y_c = Real::new_const(format!("{}_Y", inst.name));
+                solver.assert(x_c.eq(Real::from_rational_str(&x.to_string(), "1").unwrap()));
+                solver.assert(y_c.eq(Real::from_rational_str(&y.to_string(), "1").unwrap()));
+            }
+            Location::Rel((x, y), other) => {
+                let x_c = Real::new_const(format!("{}_X", inst.name));
+                let y_c = Real::new_const(format!("{}_Y", inst.name));
+                let x_o = Real::new_const(format!("{}_X", other));
+                let y_o = Real::new_const(format!("{}_Y", other));
+                solver
+                    .assert(x_c.eq(x_o.add(Real::from_rational_str(&x.to_string(), "1").unwrap())));
+                solver
+                    .assert(y_c.eq(y_o.add(Real::from_rational_str(&y.to_string(), "1").unwrap())));
+            }
+            Location::Between(a, b) => {
+                let x_c = Real::new_const(format!("{}_X", inst.name));
+                let y_c = Real::new_const(format!("{}_Y", inst.name));
+                let x_a = Real::new_const(format!("{}_X", a));
+                let y_a = Real::new_const(format!("{}_Y", a));
+                let x_b = Real::new_const(format!("{}_X", b));
+                let y_b = Real::new_const(format!("{}_Y", b));
+
+                let two = Real::from_rational(2, 1);
+                solver.assert((x_c * &two).eq(&x_a + &x_b));
+                solver.assert((y_c * &two).eq(&y_a + &y_b));
+            }
+        }
+    }
+
+    assert_eq!(solver.check(), SatResult::Sat);
+    let model = solver.get_model().unwrap();
+
+    let shovel_x = model
+        .eval(&Real::new_const("SHOVEL_X").to_int(), true)
+        .unwrap();
+    let shovel_y = model
+        .eval(&Real::new_const("SHOVEL_Y").to_int(), true)
+        .unwrap();
+    let x_x = model.eval(&Real::new_const("X_X").to_int(), true).unwrap();
+    let x_y = model.eval(&Real::new_const("X_Y").to_int(), true).unwrap();
+    (shovel_x, shovel_y, x_x, x_y)
+}
+
+#[deprecated = "Original part 1 solution"]
 fn get_pos_for<'a>(
     name: &'a str,
     instructions: &'a [Instruction],
