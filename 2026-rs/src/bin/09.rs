@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::collections::VecDeque;
 use std::fmt::Display;
 
 use crate::Trace::{Blocked, Damaged, Present};
@@ -20,6 +21,10 @@ struct Connection {
 impl Connection {
     fn from_mask(mask: u8) -> impl Iterator<Item = &'static Connection> {
         CONNECTIONS.iter().filter(move |c| mask & c.mask != 0)
+    }
+
+    fn cost_at(&self, (x, y): (usize, usize)) -> u64 {
+        (1 + y + (x * 1000)) as u64 * self.cost
     }
 }
 
@@ -122,15 +127,70 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
 
     let time_to_print = board
         .scan()
-        .map(|((x, y), trace)| match trace {
-            Present(connection) => (1 + y + (x * 1000)) as u64 * connection.cost,
+        .map(|(pos, trace)| match trace {
+            Present(connection) => connection.cost_at(pos),
             _ => 0,
         })
         .sum();
     (Some(time_to_print), None)
 }
 
-fn dfs
+fn close_loop(board: &Vec<Vec<Trace>>) {
+    let start = board
+        .scan()
+        .find(|(_, t)| matches!(t, Trace::Present(_)))
+        .unwrap();
+
+    let must_visit = board
+        .scan()
+        .filter(|(_, t)| match t {
+            Blocked() => false,
+            _ => true,
+        })
+        .count();
+
+    let mut queue: VecDeque<(((usize, usize), &Trace), u64, HashSet<(usize, usize)>)> =
+        VecDeque::new();
+
+
+
+    match start.1 {
+        Present(c) => {
+            // c.connects.iter().map(|d| {
+            //     d.checked_step_usize(start.0)
+            //         .and_then(|p| board.getxy_pos(p))
+            // });
+        }
+        _ => panic!("Unexpected trace"),
+    };
+
+    queue.push_back((
+        start,
+        match start.1 {
+            Present(c) => c.cost_at(start.0),
+            _ => panic!("Unexpected trace"),
+        },
+        HashSet::from([start.0]),
+    ));
+
+    while let Some(((at, trace), total, visited)) = queue.pop_front() {
+        let connection = match trace {
+            Blocked() => panic!("Stepped onto blocked trace"),
+            Damaged(o) => Connection::from_mask(*o),
+            Present(connection) => {
+                    // Look at each connecting position
+    // If it's a trace, move there in the queue
+    // If it's not a trace, add each potential option to the queue
+    // Track what has been seen in this branch
+                connection.connects.iter().filter_map(|d| d.checked_step_usize(at).and_then(|p| board.getxy_pos(p)).map(|p|)).for_each(|(next_pos, trace)|);
+            }
+        };
+
+        // for check_dir in connection.connects {
+        //     check_dir.checked_step_usize(from)
+        // }
+    }
+}
 
 fn repair_pass(board: &Vec<Vec<Trace>>) -> Option<Vec<Vec<Trace>>> {
     let mut repaired = board.clone();
