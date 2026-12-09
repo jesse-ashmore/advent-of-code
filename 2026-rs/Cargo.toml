@@ -25,10 +25,10 @@ test_lib = []
 [dependencies]
 
 # Template dependencies
-counter = "0.6.0"
+counter = "0.7.1"
 dhat = { version = "0.3.2", optional = true }
 fxhash = "0.2.1"
-itertools = "0.13.0"
+itertools = "0.15.0"
 pico-args = "0.5.0"
 regex = "1.11.1"
 tinyjson = "2.5.1"
@@ -38,5 +38,5 @@ tinyjson = "2.5.1"
 # On Windows, highs requires cmake in PATH, e.g. C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\...\CMake\CMake\bin
 # It also requires LLVM: https://llvm.org/docs/GettingStartedVS.html OR winget install llvm
 good_lp = { version = "1.14.2", features = ["highs"], default-features = false }
-chrono = {version = "0.4.42", optional = true }
-z3 = { version = "0.25.0", features = ["bundled"] }
+chrono = {version = "0.4.45", optional = true }
+z3 = { version = "0.25.0", features = ["gh-release"] }
