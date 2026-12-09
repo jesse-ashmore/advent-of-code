@@ -36,7 +36,7 @@ pub trait Grid<T> {
     fn neighbours_axis<'a>(
         &'a self,
         from: (usize, usize),
-    ) -> impl Iterator<Item = ((usize, usize), &'a T)>
+    ) -> impl Iterator<Item = (DirectionAxes, (usize, usize), &'a T)>
     where
         T: 'a;
 
@@ -212,13 +212,13 @@ impl<T: Copy> Grid<T> for Vec<Vec<T>> {
     fn neighbours_axis<'a>(
         &'a self,
         from: (usize, usize),
-    ) -> impl Iterator<Item = ((usize, usize), &'a T)>
+    ) -> impl Iterator<Item = (DirectionAxes, (usize, usize), &'a T)>
     where
         T: 'a,
     {
         DirectionAxes::iterator()
-            .filter_map(move |d| d.checked_step_usize(from))
-            .filter_map(|pos| self.getxy_pos(pos).map(|v| (pos, v)))
+            .filter_map(move |d| d.checked_step_usize(from).map(|pos| (d, pos)))
+            .filter_map(|(&d, pos)| self.getxy_pos(pos).map(|v| (d, pos, v)))
     }
 
     fn neighbours_around<'a>(
@@ -290,13 +290,13 @@ impl<T: Copy, const W: usize, const H: usize> Grid<T> for [[T; W]; H] {
     fn neighbours_axis<'a>(
         &'a self,
         from: (usize, usize),
-    ) -> impl Iterator<Item = ((usize, usize), &'a T)>
+    ) -> impl Iterator<Item = (DirectionAxes, (usize, usize), &'a T)>
     where
         T: 'a,
     {
         DirectionAxes::iterator()
-            .filter_map(move |d| d.checked_step_usize(from))
-            .filter_map(|pos| self.getxy_pos(pos).map(|v| (pos, v)))
+            .filter_map(move |d| d.checked_step_usize(from).map(|p| (d, p)))
+            .filter_map(|(&d, pos)| self.getxy_pos(pos).map(|v| (d, pos, v)))
     }
 
     fn neighbours_around<'a>(
