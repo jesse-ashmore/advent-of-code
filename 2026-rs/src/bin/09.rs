@@ -1,6 +1,7 @@
 use std::fmt::Display;
 
 use crate::Trace::{Blocked, Damaged, Present};
+use advent_of_code::Direction;
 use advent_of_code::DirectionAxes;
 use advent_of_code::Grid;
 use itertools::Itertools;
@@ -90,15 +91,19 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .collect_vec();
 
     board.show_display();
-    board = repair_pass(&board);
-    board.show_display();
+    while let Some(repaired) = repair_pass(&board) {
+        board = repaired;
+        println!();
+        board.show_display();
+    }
     (None, None)
 }
 
-fn repair_pass(board: &Vec<Vec<Trace>>) -> Vec<Vec<Trace>> {
+fn repair_pass(board: &Vec<Vec<Trace>>) -> Option<Vec<Vec<Trace>>> {
     let mut repaired = board.clone();
 
-    for (pos, trace) in board.scan() {
+    let mut made_repair = false;
+    'repairs: for (pos, trace) in board.scan() {
         // Look at each position that can be repaired
         match trace {
             Damaged() => (),
@@ -110,11 +115,47 @@ fn repair_pass(board: &Vec<Vec<Trace>>) -> Vec<Vec<Trace>> {
         // i.e. for each surrounding position check that it is in the grid
         // and that it can receive the direction we're looking from (looking right = receives right = connects left)
         // Make that repair if exactly two directions are valid (match to the trace based on connections)
+        let mut adj_traces = Vec::new();
+        let mut adj_damaged = Vec::new();
+        for neighbour in board.neighbours_axis(pos) {
+            match neighbour.2 {
+                Blocked() => continue,
+                Damaged() => adj_damaged.push(neighbour.0),
+                Present(connection) => {
+                    if connection.receives.contains(&neighbour.0) {
+                        adj_traces.push(neighbour.0);
+                    }
+                }
+            }
+        }
 
-        // *repaired.getxy_pos_mut(pos).unwrap() = *trace;
+        let check_connections = if adj_traces.len() == 2 {
+            Some(adj_traces)
+        } else if adj_damaged.len() == 2 {
+            Some(adj_damaged)
+        } else {
+            None
+        };
+        if let Some(check) = check_connections {
+            // TODO(optimization): use a nested dict/map of [0] then [1] — can compute that in the loop too.
+            let connection = match check[..] {
+                [DirectionAxes::Up, DirectionAxes::Down] => VERT,
+                [DirectionAxes::Left, DirectionAxes::Right] => HORIZ,
+                [DirectionAxes::Down, DirectionAxes::Right] => TL,
+                [DirectionAxes::Down, DirectionAxes::Left] => TR,
+                [DirectionAxes::Up, DirectionAxes::Right] => BL,
+                [DirectionAxes::Up, DirectionAxes::Left] => BR,
+                _ => panic!("Unexpected connection options"),
+            };
+
+            *repaired.getxy_pos_mut(pos).unwrap() = Trace::Present(connection);
+            if !made_repair {
+                made_repair = true;
+            }
+        }
     }
 
-    repaired
+    made_repair.then(|| repaired)
 }
 
 #[cfg(test)]
