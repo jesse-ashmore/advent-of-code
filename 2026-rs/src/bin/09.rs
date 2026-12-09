@@ -103,7 +103,7 @@ fn repair_pass(board: &Vec<Vec<Trace>>) -> Option<Vec<Vec<Trace>>> {
     let mut repaired = board.clone();
 
     let mut made_repair = false;
-    'repairs: for (pos, trace) in board.scan() {
+    'next_tract: for (pos, trace) in board.scan() {
         // Look at each position that can be repaired
         match trace {
             Damaged() => (),
@@ -111,47 +111,32 @@ fn repair_pass(board: &Vec<Vec<Trace>>) -> Option<Vec<Vec<Trace>>> {
                 continue;
             }
         };
-        // Check what directions are valid into this one
-        // i.e. for each surrounding position check that it is in the grid
-        // and that it can receive the direction we're looking from (looking right = receives right = connects left)
-        // Make that repair if exactly two directions are valid (match to the trace based on connections)
-        let mut adj_traces = Vec::new();
-        let mut adj_damaged = Vec::new();
-        for neighbour in board.neighbours_axis(pos) {
-            match neighbour.2 {
-                Blocked() => continue,
-                Damaged() => adj_damaged.push(neighbour.0),
-                Present(connection) => {
-                    if connection.receives.contains(&neighbour.0) {
-                        adj_traces.push(neighbour.0);
-                    }
+        // For the current slot, try to place a trace
+        let mut emplace = None;
+        for check in [HORIZ, VERT, TL, TR, BL, BR] {
+            // If it fits, store it in Some
+            let fits = check.connects.iter().all(|check_dir| {
+                check_dir
+                    .checked_step_usize(pos)
+                    .and_then(|x| board.getxy_pos(x))
+                    .is_some_and(|t| match t {
+                        Blocked() => false, // Never connects.
+                        Damaged() => true,  // Always connects.
+                        Present(connection) => connection.receives.contains(check_dir),
+                    })
+            });
+            if fits {
+                if emplace.is_some() {
+                    // More than one possible connection for this broken trace.
+                    continue 'next_tract;
                 }
+                emplace = Some(check);
             }
         }
-
-        let check_connections = if adj_traces.len() == 2 {
-            Some(adj_traces)
-        } else if adj_damaged.len() == 2 {
-            Some(adj_damaged)
-        } else {
-            None
-        };
-        if let Some(check) = check_connections {
-            // TODO(optimization): use a nested dict/map of [0] then [1] — can compute that in the loop too.
-            let connection = match check[..] {
-                [DirectionAxes::Up, DirectionAxes::Down] => VERT,
-                [DirectionAxes::Left, DirectionAxes::Right] => HORIZ,
-                [DirectionAxes::Down, DirectionAxes::Right] => TL,
-                [DirectionAxes::Down, DirectionAxes::Left] => TR,
-                [DirectionAxes::Up, DirectionAxes::Right] => BL,
-                [DirectionAxes::Up, DirectionAxes::Left] => BR,
-                _ => panic!("Unexpected connection options"),
-            };
-
-            *repaired.getxy_pos_mut(pos).unwrap() = Trace::Present(connection);
-            if !made_repair {
-                made_repair = true;
-            }
+        // If you only find Some and no other, repair
+        if let Some(apply) = emplace {
+            *repaired.getxy_pos_mut(pos).unwrap() = Trace::Present(apply);
+            made_repair = true;
         }
     }
 
