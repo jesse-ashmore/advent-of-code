@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt::Display;
 
 use crate::Trace::{Blocked, Damaged, Present};
@@ -8,41 +9,63 @@ use itertools::Itertools;
 
 advent_of_code::solution!(9);
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
 struct Connection {
     connects: [DirectionAxes; 2],
     receives: [DirectionAxes; 2],
+    mask: u8,
+    cost: u64,
+}
+
+impl Connection {
+    fn from_mask(mask: u8) -> impl Iterator<Item = &'static Connection> {
+        CONNECTIONS.iter().filter(move |c| mask & c.mask != 0)
+    }
 }
 
 const VERT: Connection = Connection {
     connects: [DirectionAxes::Up, DirectionAxes::Down],
     receives: [DirectionAxes::Up, DirectionAxes::Down],
+    mask: 1 << 0,
+    cost: 2,
 };
 const HORIZ: Connection = Connection {
     connects: [DirectionAxes::Left, DirectionAxes::Right],
     receives: [DirectionAxes::Left, DirectionAxes::Right],
+    mask: 1 << 1,
+    cost: 3,
 };
 const TL: Connection = Connection {
     connects: [DirectionAxes::Down, DirectionAxes::Right],
     receives: [DirectionAxes::Up, DirectionAxes::Left],
+    mask: 1 << 2,
+    cost: 5,
 };
 const TR: Connection = Connection {
     connects: [DirectionAxes::Down, DirectionAxes::Left],
     receives: [DirectionAxes::Up, DirectionAxes::Right],
+    mask: 1 << 3,
+    cost: 7,
 };
 const BL: Connection = Connection {
     connects: [DirectionAxes::Up, DirectionAxes::Right],
     receives: [DirectionAxes::Down, DirectionAxes::Left],
+    mask: 1 << 4,
+    cost: 11,
 };
 const BR: Connection = Connection {
     connects: [DirectionAxes::Up, DirectionAxes::Left],
     receives: [DirectionAxes::Down, DirectionAxes::Right],
+    mask: 1 << 5,
+    cost: 13,
 };
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+const CONNECTIONS: [Connection; 6] = [VERT, HORIZ, TL, TR, BL, BR];
+
+#[derive(Debug, Clone, Copy)]
 enum Trace {
     Blocked(),
-    Damaged(),
+    Damaged(u8),
     Present(Connection),
 }
 
@@ -50,7 +73,7 @@ impl From<char> for Trace {
     fn from(value: char) -> Self {
         match value {
             '#' => Blocked(),
-            '.' => Damaged(),
+            '.' => Damaged(CONNECTIONS.iter().map(|c| c.mask).sum()),
             c => match c {
                 '|' => Present(VERT),
                 '-' => Present(HORIZ),
@@ -68,7 +91,7 @@ impl Display for Trace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let to_write = match self {
             Blocked() => "#",
-            Damaged() => ".",
+            Damaged(_) => ".",
             Present(connection) => match *connection {
                 VERT => "|",
                 HORIZ => "-",
@@ -90,54 +113,90 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .map(|l| l.chars().map(Trace::from).collect_vec())
         .collect_vec();
 
-    board.show_display();
+    // board.show_display();
     while let Some(repaired) = repair_pass(&board) {
         board = repaired;
-        println!();
-        board.show_display();
+        // println!();
+        // board.show_display();
     }
-    (None, None)
+
+    let time_to_print = board
+        .scan()
+        .map(|((x, y), trace)| match trace {
+            Present(connection) => (1 + y + (x * 1000)) as u64 * connection.cost,
+            _ => 0,
+        })
+        .sum();
+    (Some(time_to_print), None)
 }
+
+fn dfs
 
 fn repair_pass(board: &Vec<Vec<Trace>>) -> Option<Vec<Vec<Trace>>> {
     let mut repaired = board.clone();
 
     let mut made_repair = false;
-    'next_tract: for (pos, trace) in board.scan() {
-        // Look at each position that can be repaired
-        match trace {
-            Damaged() => (),
+    for (pos, trace) in board.scan() {
+        let options = match trace {
+            Damaged(options) => Connection::from_mask(*options).collect_vec(),
             _ => {
                 continue;
             }
         };
-        // For the current slot, try to place a trace
-        let mut emplace = None;
-        for check in [HORIZ, VERT, TL, TR, BL, BR] {
-            // If it fits, store it in Some
-            let fits = check.connects.iter().all(|check_dir| {
-                check_dir
-                    .checked_step_usize(pos)
-                    .and_then(|x| board.getxy_pos(x))
-                    .is_some_and(|t| match t {
-                        Blocked() => false, // Never connects.
-                        Damaged() => true,  // Always connects.
-                        Present(connection) => connection.receives.contains(check_dir),
-                    })
-            });
-            if fits {
-                if emplace.is_some() {
-                    // More than one possible connection for this broken trace.
-                    continue 'next_tract;
-                }
-                emplace = Some(check);
-            }
-        }
-        // If you only find Some and no other, repair
-        if let Some(apply) = emplace {
-            *repaired.getxy_pos_mut(pos).unwrap() = Trace::Present(apply);
+
+        // Eliminate any repairs that are not possible from a given position
+        let options = options
+            .iter()
+            .filter(|option| {
+                // TODO(optimization): track within an option if we're only matching a trace and store
+                // it now instead of filtering again later.
+                option.connects.iter().all(|check_dir| {
+                    check_dir
+                        .checked_step_usize(pos)
+                        .and_then(|x| board.getxy_pos(x))
+                        .is_some_and(|t| match t {
+                            Blocked() => false, // Never connects.
+                            Damaged(_) => true, // Always connects.
+                            // Only connects if the trace can receives it.
+                            Present(connection) => connection.receives.contains(check_dir),
+                        })
+                })
+            })
+            .collect_vec();
+
+        // If there is only one left, repair it
+        if options.len() == 1 {
+            *repaired.getxy_pos_mut(pos).unwrap() = Trace::Present(**options[0]);
             made_repair = true;
+            continue;
         }
+
+        // If there are multiple repairs, but only one which matches a trace on either side, repair it
+        let options_that_connect_to_existing_traces = options
+            .iter()
+            .filter(|option| {
+                option.connects.iter().all(|check_dir| {
+                    check_dir
+                        .checked_step_usize(pos)
+                        .and_then(|x| board.getxy_pos(x))
+                        .is_some_and(|t| match t {
+                            Present(connection) => connection.receives.contains(check_dir),
+                            _ => false,
+                        })
+                })
+            })
+            .collect_vec();
+
+        if options_that_connect_to_existing_traces.len() == 1 {
+            *repaired.getxy_pos_mut(pos).unwrap() =
+                Trace::Present(***options_that_connect_to_existing_traces[0]);
+            made_repair = true;
+            continue;
+        }
+
+        // Write back the remaining options that we didn't eliminate in this pass.
+        *repaired.getxy_pos_mut(pos).unwrap() =
+            Trace::Damaged(options.iter().map(|c| c.mask).sum());
     }
 
     made_repair.then(|| repaired)
