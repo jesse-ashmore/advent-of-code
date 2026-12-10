@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::fmt::Display;
+use std::hash::Hash;
 
 use crate::Trace::{Blocked, Damaged, Present};
 use advent_of_code::Direction;
@@ -30,13 +31,13 @@ impl Connection {
 
 const VERT: Connection = Connection {
     connects: [DirectionAxes::Up, DirectionAxes::Down],
-    receives: [DirectionAxes::Up, DirectionAxes::Down],
+    receives: [DirectionAxes::Down, DirectionAxes::Up],
     mask: 1 << 0,
     cost: 2,
 };
 const HORIZ: Connection = Connection {
     connects: [DirectionAxes::Left, DirectionAxes::Right],
-    receives: [DirectionAxes::Left, DirectionAxes::Right],
+    receives: [DirectionAxes::Right, DirectionAxes::Left],
     mask: 1 << 1,
     cost: 3,
 };
@@ -132,64 +133,100 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
             _ => 0,
         })
         .sum();
-    (Some(time_to_print), None)
+
+    let circuit_cost = close_loop(&board);
+    (Some(time_to_print), Some(circuit_cost))
 }
 
-fn close_loop(board: &Vec<Vec<Trace>>) {
+fn close_loop(board: &Vec<Vec<Trace>>) -> u64 {
     let start = board
         .scan()
         .find(|(_, t)| matches!(t, Trace::Present(_)))
         .unwrap();
 
-    let must_visit = board
+    let mut must_visit: HashSet<(usize, usize)> = board
         .scan()
         .filter(|(_, t)| match t {
             Blocked() => false,
             _ => true,
         })
-        .count();
+        .map(|(p, _)| p)
+        .collect();
 
-    let mut queue: VecDeque<(((usize, usize), &Trace), u64, HashSet<(usize, usize)>)> =
-        VecDeque::new();
+    // dbg!(must_visit.len());
 
+    let mut queue = VecDeque::new();
 
 
     match start.1 {
         Present(c) => {
-            // c.connects.iter().map(|d| {
-            //     d.checked_step_usize(start.0)
-            //         .and_then(|p| board.getxy_pos(p))
-            // });
+            let dir = c.connects[0];
+            let new_pos = dir.step_usize(start.0);
+            queue.push_back((new_pos, dir, c.cost_at(start.0), HashSet::from([start.0])));
         }
         _ => panic!("Unexpected trace"),
     };
 
-    queue.push_back((
-        start,
-        match start.1 {
-            Present(c) => c.cost_at(start.0),
-            _ => panic!("Unexpected trace"),
-        },
-        HashSet::from([start.0]),
-    ));
-
-    while let Some(((at, trace), total, visited)) = queue.pop_front() {
-        let connection = match trace {
-            Blocked() => panic!("Stepped onto blocked trace"),
-            Damaged(o) => Connection::from_mask(*o),
-            Present(connection) => {
-                    // Look at each connecting position
-    // If it's a trace, move there in the queue
-    // If it's not a trace, add each potential option to the queue
-    // Track what has been seen in this branch
-                connection.connects.iter().filter_map(|d| d.checked_step_usize(at).and_then(|p| board.getxy_pos(p)).map(|p|)).for_each(|(next_pos, trace)|);
+    while let Some((at, moved, cost, visited)) = queue.pop_back() {
+        if at == start.0 {
+            // println!("Arrived at start: visited={} cost={}", visited.len(), cost);
+            if visited.len() == must_visit.len() -1 {
+                return cost;
             }
+        }
+        match board.getxy_pos(at) {
+            Some(trace) => match trace {
+                Blocked() => panic!(),
+                Damaged(options) => {
+                    for option in Connection::from_mask(*options) {
+                        let next_dir = if option.receives[0] == moved {
+                            option.connects[1]
+                        } else if option.receives[1] == moved {
+                            option.connects[0]
+                        } else {
+                            // Can't choose this trace due to the previous choice.
+                            continue;
+                        };
+                        // Only consider this if we haven't already been here.
+                        if let Some(new_pos) = next_dir.checked_step_usize(at) {
+                            if new_pos == start.0 || !visited.contains(&new_pos) {
+                                let mut new_visited = visited.clone();
+                                new_visited.insert(new_pos);
+                                queue.push_back((
+                                    new_pos,
+                                    next_dir,
+                                    cost + option.cost_at(at),
+                                    new_visited,
+                                ));
+                            }
+                        }
+                    }
+                }
+                Present(connection) => {
+                    let next_dir = if connection.receives[0] == moved {
+                        connection.connects[1]
+                    } else {
+                        connection.connects[0]
+                    };
+                    // Only consider this if we haven't already been here.
+                    if let Some(new_pos) = next_dir.checked_step_usize(at) {
+                        if new_pos == start.0 || !visited.contains(&new_pos) {
+                            let mut new_visited = visited.clone();
+                            new_visited.insert(new_pos);
+                            queue.push_back((
+                                new_pos,
+                                next_dir,
+                                cost + connection.cost_at(at),
+                                new_visited,
+                            ));
+                        }
+                    }
+                }
+            },
+            None => (),
         };
-
-        // for check_dir in connection.connects {
-        //     check_dir.checked_step_usize(from)
-        // }
     }
+    unreachable!();
 }
 
 fn repair_pass(board: &Vec<Vec<Trace>>) -> Option<Vec<Vec<Trace>>> {
@@ -269,6 +306,6 @@ mod tests {
     #[test]
     fn test_solve() {
         let result = solve(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, (Some(290521), None));
+        assert_eq!(result, (Some(290521), Some(2663193)));
     }
 }
