@@ -1,6 +1,6 @@
 use std::{collections::VecDeque, iter::zip, vec};
 
-use advent_of_code::Grid;
+use advent_of_code::{Grid, Pos2D};
 use itertools::Itertools;
 
 advent_of_code::solution!(10);
@@ -8,7 +8,7 @@ advent_of_code::solution!(10);
 struct Labyrinth {
     robot: (usize, usize),
     shelter: (usize, usize),
-    /// Each position represents (free, distance from shelter)
+    /// Each position represents (free, distance from shelter).
     grid: Vec<Vec<(bool, usize)>>,
 }
 
@@ -20,6 +20,10 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
         .collect_vec();
     (None, None)
 }
+
+// fn robot_safety_procedure(lab: &Labyrinth) {
+
+// }
 
 fn parse_lakebed(s: &str) -> Vec<Labyrinth> {
     let mut lakebed = Vec::new();
@@ -43,7 +47,7 @@ fn parse_lakebed(s: &str) -> Vec<Labyrinth> {
 
     for (robot, shelter) in zip(robots, shelters) {
         let filled_grid = create_labyrinth(&lakebed, robot, shelter);
-        filled_grid.show_map(|(t, _)| format!("{}", if *t { "#" } else { "." }));
+        filled_grid.show_map(|(t, _)| format!("{}", if *t { "." } else { "#" }));
         labyrinths.push(Labyrinth {
             robot,
             shelter,
@@ -59,20 +63,33 @@ fn create_labyrinth(
     robot: (usize, usize),
     shelter: (usize, usize),
 ) -> Vec<Vec<(bool, usize)>> {
-    let mut with_distances = vec![vec![(false, usize::MAX); shelter.0 + 1]; shelter.1 + 1];
+    let shift = &(robot.0 - 1, 0);
+    let width = (1 + shelter.0 - robot.0 + 1) + 1;
+    let height = (1 + shelter.1 - robot.1 + 1) + 1;
+    let mut with_distances = vec![vec![(false, usize::MAX); width]; height];
+
+    for y in robot.1..=shelter.1 {
+        for x in robot.0..=shelter.0 {
+            *with_distances.getxy_pos_mut((x, y).sub(shift)).unwrap() = (grid[y][x], usize::MAX)
+        }
+    }
+    // with_distances.show_map(|(t, _)| if *t { "." } else { "#" });
+    // println!();
+
+    let relative_shelter = shelter.sub(shift);
 
     let mut queue: VecDeque<((usize, usize), usize)> = VecDeque::new();
-    queue.push_back((shelter, 0));
+    queue.push_back((relative_shelter, 0));
 
     while let Some((pos, distance)) = queue.pop_front() {
-        *with_distances.getxy_pos_mut(pos).unwrap() = (grid[pos.1][pos.0], distance);
+        if let Some(entry) = with_distances.getxy_pos_mut(pos) {
+            *entry = (entry.0, distance)
+        }
 
-        for (_, (next_pos), is_empty) in grid.neighbours_axis(pos) {
+        for (_, next_pos, (is_empty, dist)) in with_distances.neighbours_axis(pos) {
             if *is_empty {
-                if let Some(check) = with_distances.getxy_pos(next_pos) {
-                    if check.1 == usize::MAX {
-                        queue.push_back((next_pos, distance + 1));
-                    }
+                if *is_empty && *dist == usize::MAX {
+                    queue.push_back((next_pos, distance + 1));
                 }
             }
         }
@@ -81,7 +98,7 @@ fn create_labyrinth(
     // No unallocated positions.
     assert!(with_distances
         .scan()
-        .all(|(_, (_, dist))| *dist != usize::MAX));
+        .all(|(_, (free, dist))| !free || *free && *dist != usize::MAX));
 
     with_distances
 }
