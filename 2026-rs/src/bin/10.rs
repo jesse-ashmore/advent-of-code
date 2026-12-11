@@ -1,10 +1,10 @@
 use std::{
-    collections::{BinaryHeap, HashMap, HashSet, VecDeque},
+    collections::{BinaryHeap, HashSet, VecDeque},
     iter::zip,
     vec,
 };
 
-use advent_of_code::{AocNumber, Direction, DirectionAxes, Grid, Pos2D};
+use advent_of_code::{Direction, DirectionAxes, Grid, Pos2D};
 use itertools::Itertools;
 
 advent_of_code::solution!(10);
@@ -85,41 +85,33 @@ fn robot_group_safety_procedure(labs: &[Labyrinth]) -> u64 {
         if !seen.insert(positions.clone()) {
             continue; // already expanded at an equal or lower cost
         }
-        for dir in DirectionAxes::iterator() {
-            let mut new_positions = Vec::new();
 
-            for (lab_index, lab) in labs.iter().enumerate() {
-                // lab.grid
-                //     .show_map(|(_, dist)| if *dist == usize::MAX { 'X' } else { '.' });
-                let current = positions[lab_index];
+        for dir in DirectionAxes::iterator() {
+            let mut new_positions: Vec<(usize, usize)> = Vec::with_capacity(positions.len());
+            // Heuristic (max remaining distance), built in the same pass.
+            let mut h = 0;
+            for (lab, &current) in labs.iter().zip(&positions) {
                 let moved = dir.step_usize(current);
-                if lab
+                let pos = if lab
                     .grid
                     .getxy_pos(moved)
                     .expect("Tried to move out of grid (through wall).")
                     .0
                 {
-                    new_positions.push(moved);
+                    moved
                 } else {
-                    new_positions.push(current);
-                }
+                    current
+                };
+                h = h.max(lab.grid.getxy_pos(pos).unwrap().1);
+                new_positions.push(pos);
             }
 
-            // TODO: No change due to movement.
-            if new_positions == positions {
+            if new_positions == positions || seen.contains(&new_positions) {
                 continue;
             }
 
             let new_cost = cost + 1;
-            if !seen.contains(&new_positions) {
-                let new_distances = labs
-                    .iter()
-                    .enumerate()
-                    .map(|(i, lab)| lab.grid.getxy_pos(new_positions[i]).unwrap().1)
-                    .max()
-                    .unwrap() as usize;
-                heap.push(State(new_positions, new_cost + new_distances, cost + 1))
-            }
+            heap.push(State(new_positions, new_cost + h, new_cost));
         }
     }
 
