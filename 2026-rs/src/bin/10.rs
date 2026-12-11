@@ -106,6 +106,9 @@ fn robot_group_safety_procedure(labs: &[Labyrinth]) -> u64 {
             }
 
             // TODO: No change due to movement.
+            if new_positions == positions {
+                continue;
+            }
 
             let new_cost = cost + 1;
             if !seen.contains(&new_positions) {
