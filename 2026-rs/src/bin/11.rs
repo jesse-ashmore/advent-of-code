@@ -7,8 +7,24 @@ enum Pred {
     Gt(i64),
 }
 
+enum Operation {
+    AddNum(i64),
+    SubNum(i64),
+    NumSub(i64),
+}
+
+impl Operation {
+    fn apply(&self, acc: i64) -> i64 {
+        match self {
+            Operation::AddNum(n) => acc + n,
+            Operation::SubNum(n) => acc - n,
+            Operation::NumSub(n) => n - acc,
+        }
+    }
+}
+
 struct Instruction {
-    operation: Box<dyn Fn(i64) -> i64>,
+    operation: Operation,
     predicate: Option<Pred>,
 }
 
@@ -22,23 +38,10 @@ impl Instruction {
 
         let lhs = parts[0];
 
-        let operation: Box<dyn Fn(i64) -> i64> = match lhs.split(" ").collect_vec()[..] {
-            ["acc", "+", num] => num
-                .parse::<i64>()
-                .map(|n| Box::new(move |acc| acc + n))
-                .unwrap(),
-            ["acc", "-", num] => num
-                .parse::<i64>()
-                .map(|n| Box::new(move |acc| acc - n))
-                .unwrap(),
-            [num, "+", "acc"] => num
-                .parse::<i64>()
-                .map(|n| Box::new(move |acc| n + acc))
-                .unwrap(),
-            [num, "-", "acc"] => num
-                .parse::<i64>()
-                .map(|n| Box::new(move |acc| n - acc))
-                .unwrap(),
+        let operation = match lhs.split(" ").collect_vec()[..] {
+            ["acc", "+", num] => Operation::AddNum(num.parse::<i64>().unwrap()),
+            ["acc", "-", num] => Operation::SubNum(num.parse::<i64>().unwrap()),
+            [num, "-", "acc"] => Operation::NumSub(num.parse::<i64>().unwrap()),
             _ => panic!("Unrecognized pattern."),
         };
 
@@ -69,8 +72,12 @@ pub fn solve(input: &str) -> (Option<i64>, Option<i64>) {
         .map(Instruction::from_str)
         .collect_vec();
 
-    let mut acc = 2026;
-    for inst in &instructions {
+    (Some(run_program(&instructions, 2026)), None)
+}
+
+fn run_program(instructions: &[Instruction], input: i64) -> i64 {
+    let mut acc = input;
+    for inst in instructions {
         match inst.predicate {
             Some(Pred::Lt(v)) => {
                 if !(acc < v) {
@@ -85,9 +92,10 @@ pub fn solve(input: &str) -> (Option<i64>, Option<i64>) {
             _ => (),
         }
 
-        acc = (inst.operation)(acc);
+        acc = inst.operation.apply(acc);
     }
-    (Some(acc), None)
+
+    acc
 }
 
 #[cfg(test)]
