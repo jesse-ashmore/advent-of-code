@@ -21,6 +21,15 @@ impl Operation {
             Operation::NumSub(n) => n - acc,
         }
     }
+
+    fn reverse_range(&self, range: (i64, i64)) -> (i64, i64) {
+        match self {
+            Operation::AddNum(n) => (range.0 - n, range.1 - n),
+            Operation::SubNum(n) => (range.0 + n, range.1 + n),
+            // I don't really get this.
+            Operation::NumSub(n) => (n - range.1, n - range.0),
+        }
+    }
 }
 
 struct Instruction {
@@ -72,7 +81,84 @@ pub fn solve(input: &str) -> (Option<i64>, Option<i64>) {
         .map(Instruction::from_str)
         .collect_vec();
 
-    (Some(run_program(&instructions, 2026)), None)
+    let solved_ranges = solve_program(&instructions, 2026);
+    (
+        Some(run_program(&instructions, 2026)),
+        Some(
+            solved_ranges
+                .iter()
+                .map(|(start, end)| end - start + 1)
+                .sum::<i64>(),
+        ),
+    )
+}
+
+// Modified from https://github.com/wilkotom/AdventOfCode/blob/main/rust/2026/day11/src/main.rs
+// I found the expression of range splitting confusing when optimized in a single arm for
+// each predicate, so I split them out to help me visualize where each range comes from
+// and how its modified before being included in other ranges.
+fn solve_program(instructions: &[Instruction], input: i64) -> Vec<(i64, i64)> {
+    let mut ranges = vec![(input, input)];
+
+    for inst in instructions.iter().rev() {
+        let mut new_ranges = Vec::new();
+        for output in &ranges {
+            // What the operation would take to produce the current range, working backwards.
+            let input = inst.operation.reverse_range(*output);
+
+            match &inst.predicate {
+                Some(pred) => {
+                    // Apply the predicate as a clamp to the target range.
+                    let skipped_range = match pred {
+                        Pred::Gt(v) => (output.0, output.1.min(*v)),
+                        Pred::Lt(v) => (output.0.max(*v), output.1),
+                    };
+
+                    // Then to the reverse of the target range (input)
+                    let applied_range = match pred {
+                        Pred::Gt(v) => (input.0.max(v + 1), input.1),
+                        Pred::Lt(v) => (input.0, input.1.min(v - 1)),
+                    };
+
+                    // Since we're dealing with ranges, it's possible that a slice of the target output range
+                    // survives without being transformed.
+                    if skipped_range.0 <= skipped_range.1 {
+                        new_ranges.push(skipped_range);
+                    }
+
+                    // For the slice that is transformed, only preserve the slice of input that satisfied the predicate.
+                    if applied_range.0 <= applied_range.1 {
+                        new_ranges.push(applied_range);
+                    }
+                }
+                // No predicate, always applied.
+                None => new_ranges.push(input),
+            };
+        }
+        ranges = merge_intervals(new_ranges);
+    }
+    ranges
+}
+
+fn merge_intervals(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
+    if intervals.is_empty() {
+        return Vec::new();
+    }
+    let mut new_intervals = Vec::new();
+    intervals.sort();
+    let mut current_interval = intervals[0];
+    for next in &intervals[1..] {
+        // Extend the current range if another starts before the initial ends.
+        if next.0 <= current_interval.1 + 1 {
+            current_interval = (current_interval.0, current_interval.1.max(next.1));
+        } else {
+            new_intervals.push(current_interval);
+            current_interval = *next;
+        }
+    }
+    new_intervals.push(current_interval);
+
+    new_intervals
 }
 
 fn run_program(instructions: &[Instruction], input: i64) -> i64 {
@@ -105,6 +191,6 @@ mod tests {
     #[test]
     fn test_solve() {
         let result = solve(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, (Some(3545), None));
+        assert_eq!(result, (Some(3545), Some(40)));
     }
 }
