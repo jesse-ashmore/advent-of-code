@@ -1,14 +1,16 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use advent_of_code::{Direction, DirectionAxes, Grid};
 use itertools::Itertools;
 
 advent_of_code::solution!(12);
 
+#[derive(Debug)]
 struct Room {
     mundane: Vec<Vec<bool>>,
     recursive: Vec<Vec<char>>,
     doors: [(DirectionAxes, (usize, usize)); 4],
+    distances: Vec<(DirectionAxes, DirectionAxes, usize)>,
 }
 
 impl Room {
@@ -46,12 +48,15 @@ impl Room {
         }
 
         let doors = Room::get_doors(&mundane);
+
+        let distances = get_connects(&mundane, &doors);
         (
             name,
             Room {
                 mundane,
                 recursive,
                 doors,
+                distances,
             },
         )
     }
@@ -88,7 +93,52 @@ pub fn solve(input: &str) -> (Option<u64>, Option<u64>) {
     (None, None)
 }
 
-// fn
+fn get_connects(
+    room: &Vec<Vec<bool>>,
+    doors: &[(DirectionAxes, (usize, usize)); 4],
+) -> Vec<(DirectionAxes, DirectionAxes, usize)> {
+    DirectionAxes::iterator()
+        .combinations(2)
+        .filter_map(|sides| {
+            let from = sides[0];
+            let to = sides[1];
+            bfs(
+                &room,
+                doors.iter().find(|(side, _)| side == from).unwrap().1,
+                doors.iter().find(|(side, _)| side == to).unwrap().1,
+            )
+            .map(|dist| (*from, *to, dist))
+        })
+        .collect_vec()
+}
+
+fn bfs(room: &Vec<Vec<bool>>, from: (usize, usize), to: (usize, usize)) -> Option<usize> {
+    let mut queue = VecDeque::new();
+    queue.push_back((from, 0));
+
+    let mut seen = vec![vec![false; room.width()]; room.height()];
+    *seen.getxy_pos_mut(from).unwrap() = true;
+
+    while let Some((current, dist)) = queue.pop_front() {
+        if current == to {
+            return Some(dist);
+        }
+
+        for dir in DirectionAxes::iterator() {
+            if let Some(next) = dir.checked_step_usize(current) {
+                if room.getxy_pos(next) == Some(&true) {
+                    continue;
+                }
+                if seen.getxy_pos(next) == Some(&false) {
+                    queue.push_back((next, dist + 1));
+                    seen[next.1][next.0] = true;
+                }
+            }
+        }
+    }
+
+    None
+}
 
 #[cfg(test)]
 mod tests {
